@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Residencial Sillajhuay</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0b2545" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --navy: #0b2545;
+      --navy-dark: #071930;
+      --gold: #f59e0b;
+      --gold-light: #fef3c7;
+      --red: #dc2626;
+      --green: #16a34a;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 76px; }
+    header {
+      background: var(--navy); color: #fff; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 4px solid var(--gold); position: sticky; top: 0; z-index: 20;
+    }
+    header .brand { display: flex; align-items: center; gap: 10px; }
+    header img { height: 38px; width: 38px; object-fit: contain; background: #fff; border-radius: 8px; padding: 2px; }
+    header h1 { font-size: 16px; margin: 0; letter-spacing: 0.3px; }
+    header .sub { font-size: 11px; color: var(--gold); }
+    .btn-logout {
+      background: rgba(255,255,255,0.12); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+      padding: 6px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    }
+    .container { max-width: 680px; margin: 0 auto; padding: 14px; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 16px;
+      box-shadow: 0 2px 8px rgba(11,37,69,0.07); margin-bottom: 14px;
+      border-top: 3px solid var(--navy);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--navy); display: flex; align-items: center; justify-content: space-between; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--navy); margin-bottom: 4px; margin-top: 10px; }
+    input, select, textarea {
+      width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 8px;
+      font-size: 14px; background: #fff; color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--gold); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 14px;
+      font-weight: 700; cursor: pointer; margin-top: 12px; transition: opacity 0.2s;
+    }
+    .btn:active { opacity: 0.85; }
+    .btn-primary { background: var(--navy); color: #fff; }
+    .btn-gold { background: var(--gold); color: var(--navy-dark); }
+    .btn-green { background: var(--green); color: #fff; }
+    .btn-red { background: var(--red); color: #fff; }
+    .btn-outline { background: transparent; border: 1.5px solid var(--navy); color: var(--navy); }
+    .btn-sm { padding: 7px 10px; font-size: 12px; margin-top: 6px; width: auto; }
+    .qty-control { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+    .qty-btn {
+      width: 42px; height: 42px; border-radius: 10px; border: none;
+      background: var(--navy); color: #fff; font-size: 20px; font-weight: bold; cursor: pointer;
+    }
+    .qty-val { font-size: 20px; font-weight: 800; min-width: 30px; text-align: center; color: var(--navy); }
+    .summary-box {
+      background: var(--gold-light); border: 1.5px solid var(--gold); border-radius: 10px;
+      padding: 12px; margin-top: 12px; font-size: 13px;
+    }
+    .summary-box .total { font-size: 20px; font-weight: 800; color: var(--navy); margin-top: 4px; }
+    .guest-box {
+      border: 1px solid var(--border); border-left: 4px solid var(--gold);
+      border-radius: 10px; padding: 12px; margin-top: 12px; background: #fafbfd;
+    }
+    .guest-box h3 { margin: 0 0 6px; font-size: 14px; color: var(--navy); }
+    .rooms-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+    .stat-pill {
+      background: #fff; border-radius: 10px; padding: 10px; text-align: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+    .stat-pill .num { font-size: 22px; font-weight: 800; }
+    .stat-pill .lbl { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .rooms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .room-card {
+      background: #fff; border-radius: 12px; padding: 12px; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06); border: 2px solid var(--green);
+      position: relative;
+    }
+    .room-card.ocupado { border-color: var(--red); }
+    .room-card .r-num { font-size: 17px; font-weight: 800; color: var(--navy); }
+    .room-card .r-desc { font-size: 11px; color: var(--muted); margin: 2px 0 6px; }
+    .badge {
+      display: inline-block; padding: 3px 8px; border-radius: 20px; font-size: 11px;
+      font-weight: 700; color: #fff;
+    }
+    .badge-green { background: var(--green); }
+    .badge-red { background: var(--red); }
+    .badge-gold { background: var(--gold); color: var(--navy-dark); }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .tab-btn {
+      padding: 8px 4px; border: 1px solid var(--border); background: #fff; border-radius: 8px;
+      font-size: 12px; font-weight: 700; color: var(--navy); cursor: pointer;
+    }
+    .tab-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    nav.bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; background: #fff;
+      border-top: 2px solid var(--navy); display: flex; z-index: 30;
+      box-shadow: 0 -2px 10px rgba(0,0,0,0.08);
+    }
+    nav.bottom-nav button {
+      flex: 1; background: none; border: none; padding: 10px 4px; font-size: 11px;
+      font-weight: 700; color: var(--muted); cursor: pointer; display: flex;
+      flex-direction: column; align-items: center; gap: 3px;
+    }
+    nav.bottom-nav button.active { color: var(--navy); border-top: 3px solid var(--gold); background: #f8fafc; }
+    .hidden { display: none !important; }
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(7,25,48,0.65); display: flex;
+      align-items: center; justify-content: center; z-index: 50; padding: 14px;
+    }
+    .modal {
+      background: #fff; border-radius: 14px; padding: 16px; width: 100%; max-width: 480px;
+      max-height: 88vh; overflow-y: auto; border-top: 4px solid var(--gold);
+    }
+    .auth-screen {
+      min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      padding: 16px; background: linear-gradient(160deg, var(--navy) 0%, #163a66 100%);
+    }
+    .auth-card {
+      background: #fff; border-radius: 16px; padding: 24px 20px; width: 100%; max-width: 390px;
+      text-align: center; border-top: 5px solid var(--gold);
+    }
+    .auth-card img { width: 110px; height: auto; margin-bottom: 8px; }
+    .list-item {
+      border-bottom: 1px solid #e2e8f0; padding: 10px 0; font-size: 13px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .list-item:last-child { border-bottom: none; }
+    .online-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: var(--green); margin-right: 5px;
+    }
+    .offline-dot {
+      display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+      background: #94a3b8; margin-right: 5px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <img src="icon-192.png" alt="Logo Residencial Sillajhuay" onerror="this.style.display='none'" />
+      <h2 style="margin:0; color:var(--navy);">Residencial Sillajhuay</h2>
+      <p style="font-size:12px; color:var(--muted); margin:4px 0 14px;">Control de Hospedaje y Finanzas</p>
+
+      <div id="authMessage" style="font-size:12px; color:var(--red); margin-bottom:8px;"></div>
+
+      <div id="pendingBox" class="hidden" style="background:var(--gold-light); padding:12px; border-radius:10px; font-size:13px; margin-bottom:10px;">
+        Tu cuenta fue registrada correctamente y está <b>pendiente de aprobación</b> por un administrador principal.
+        <button class="btn btn-outline btn-sm" onclick="logout()">Cerrar sesión</button>
+      </div>
+
+      <div id="authForm">
+        <div id="nameField" class="hidden" style="text-align:left;">
+          <label>Tu Nombre</label>
+          <input type="text" id="authName" placeholder="Ej: Ana Pérez" />
+        </div>
+        <div style="text-align:left;">
+          <label>Correo Electrónico</label>
+          <input type="email" id="authEmail" placeholder="tu@correo.com" />
+        </div>
+        <div style="text-align:left;">
+          <label>Contraseña</label>
+          <input type="password" id="authPass" placeholder="Mínimo 6 caracteres" />
+        </div>
+        <button id="authSubmitBtn" class="btn btn-primary" onclick="handleAuth()">Iniciar Sesión</button>
+        <p style="font-size:12px; margin-top:12px;">
+          <a href="#" id="toggleAuthLink" onclick="toggleAuthMode(event)" style="color:var(--navy); font-weight:700;">¿No tienes cuenta? Crear cuenta</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div id="appScreen" class="hidden">
+    <header>
+      <div class="brand">
+        <img src="icon-192.png" alt="Logo" onerror="this.style.display='none'" />
+        <div>
+          <h1>Residencial Sillajhuay</h1>
+          <div class="sub" id="userRoleLabel">Cargando...</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="logout()">Salir</button>
+    </header>
+
+    <div class="container">
+      <section id="page-registro">
+        <div id="reg-step1" class="card">
+          <h2>1. Datos de la Estadía</h2>
+          <label>¿Cuántas personas se alojarán?</label>
+          <div class="qty-control">
+            <button class="qty-btn" onclick="changeQty(-1)">−</button>
+            <div class="qty-val" id="qtyVal">1</div>
+            <button class="qty-btn" onclick="changeQty(1)">+</button>
+          </div>
+
+          <label>Nº de Habitación</label>
+          <select id="regRoom" onchange="updateRoomInfo()"></select>
+
+          <div class="row">
+            <div>
+              <label>Pieza / Tipo</label>
+              <input type="text" id="regPieza" readonly style="background:#f1f5f9;" />
+            </div>
+            <div>
+              <label>Precio x Persona/Noche</label>
+              <input type="text" id="regPrecioUnit" readonly style="background:#f1f5f9;" />
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label>Entrada (Check-in)</label>
+              <input type="date" id="regCheckIn" onchange="calcTotals()" />
+            </div>
+            <div>
+              <label>Salida (Check-out)</label>
+              <input type="date" id="regCheckOut" onchange="calcTotals()" />
+            </div>
+          </div>
+
+          <div class="summary-box">
+            <div id="step1CalcText">Noches: 1 | Personas: 1</div>
+            <div class="total" id="step1Total">Total: 80 Bs.</div>
+          </div>
+
+          <button class="btn btn-gold" onclick="goToStep2()">Continuar al registro de huéspedes →</button>
+        </div>
+
+        <div id="reg-step2" class="hidden">
+          <div class="card">
+            <h2>
+              <span>2. Datos de los Huéspedes</span>
+              <button class="btn btn-outline btn-sm" style="margin:0;" onclick="backToStep1()">← Cambiar</button>
+            </h2>
+            <p style="font-size:12px; color:var(--muted); margin:0 0 8px;">Puedes tomar foto al C.I. boliviano para autocompletar o escribir manualmente.</p>
+            <div id="guestsFormsContainer"></div>
+          </div>
+
+          <div class="card">
+            <h2>3. Observaciones y Pago</h2>
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px;">
+              <input type="checkbox" id="hasAdvance" onchange="toggleAdvance()" style="width:auto;" />
+              ¿Pago adelantado / parcial?
+            </label>
+
+            <div id="advanceFields" class="hidden row">
+              <div>
+                <label>Monto dejado (Bs.)</label>
+                <input type="number" id="advanceAmount" min="0" value="0" oninput="calcTotals()" />
+              </div>
+              <div>
+                <label>Saldo pendiente / Debe (Bs.)</label>
+                <input type="text" id="debtAmount" readonly style="background:#fef2f2; color:var(--red); font-weight:700;" />
+              </div>
+            </div>
+
+            <label>Observaciones adicionales (opcional)</label>
+            <textarea id="regNotes" rows="2" placeholder="Ej: Paga el resto mañana..."></textarea>
+
+            <div class="summary-box">
+              <div id="step2CalcText"></div>
+              <div class="total" id="step2Total">Total: 0 Bs.</div>
+              <div id="step2DebtNotice" style="color:var(--red); font-weight:700; margin-top:4px;"></div>
+            </div>
+
+            <button class="btn btn-primary" onclick="confirmCheckIn()">Confirmar y Registrar Ingreso</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="page-habitaciones" class="hidden">
+        <div class="rooms-stats">
+          <div class="stat-pill"><div class="num" style="color:var(--green);" id="statFree">0</div><div class="lbl">Libres</div></div>
+          <div class="stat-pill"><div class="num" style="color:var(--red);" id="statOcc">0</div><div class="lbl">Ocupadas</div></div>
+          <div class="stat-pill"><div class="num" style="color:var(--gold);" id="statDebt">0</div><div class="lbl">Con deuda</div></div>
+        </div>
+        <div class="rooms-grid" id="roomsGrid"></div>
+      </section>
+
+      <section id="page-finanzas" class="hidden">
+        <div class="card">
+          <h2>Control Financiero</h2>
+          <div class="tabs">
+            <button class="tab-btn active" onclick="setFinPeriod('diario', this)">Diario</button>
+            <button class="tab-btn" onclick="setFinPeriod('semanal', this)">Semanal</button>
+            <button class="tab-btn" onclick="setFinPeriod('mensual', this)">Mensual</button>
+            <button class="tab-btn" onclick="setFinPeriod('anual', this)">Anual</button>
+          </div>
+          <div class="rooms-stats" style="grid-template-columns: 1fr 1fr;">
+            <div class="stat-pill"><div class="num" style="color:var(--green);" id="finCollected">0 Bs.</div><div class="lbl">Total Cobrado</div></div>
+            <div class="stat-pill"><div class="num" style="color:var(--red);" id="finPending">0 Bs.</div><div class="lbl">Deudas por Cobrar</div></div>
+          </div>
+          <button class="btn btn-outline btn-sm" onclick="exportCSV()">📥 Descargar reporte (CSV / Excel)</button>
+        </div>
+        <div class="card">
+          <h2>Historial de Movimientos</h2>
+          <div id="finHistoryList"></div>
+        </div>
+      </section>
+
+      <section id="page-admin" class="hidden">
+        <div class="card">
+          <h2>Solicitudes Pendientes</h2>
+          <div id="pendingUsersList"><p style="font-size:12px; color:var(--muted);">No hay solicitudes pendientes.</p></div>
+        </div>
+        <div class="card">
+          <h2>Usuarios y Conectividad</h2>
+          <div id="allUsersList"></div>
+        </div>
+        <div class="card">
+          <h2>Editar Precios por Persona / Noche</h2>
+          <div id="pricesEditor"></div>
+        </div>
+      </section>
+    </div>
+
+    <nav class="bottom-nav">
+      <button class="active" data-page="registro" onclick="showPage('registro')">📝<span>Registro</span></button>
+      <button data-page="habitaciones" onclick="showPage('habitaciones')">🛏️<span>Habitaciones</span></button>
+      <button data-page="finanzas" class="admin-only hidden" onclick="showPage('finanzas')">💰<span>Finanzas</span></button>
+      <button data-page="admin" class="admin-only hidden" onclick="showPage('admin')">👥<span>Admin</span></button>
+    </nav>
+  </div>
+
+  <div id="roomModal" class="modal-bg hidden">
+    <div class="modal">
+      <h2 id="modalTitle" style="margin-top:0; color:var(--navy);"></h2>
+      <div id="modalBody" style="font-size:13px;"></div>
+      <div id="modalActions" style="margin-top:12px; display:flex; flex-direction:column; gap:6px;"></div>
+      <button class="btn btn-outline" onclick="closeModal()">Cerrar</button>
+    </div>
+  </div>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyDq_6AjCAhQ_IAlLzyc5ZL6hMuRfqv5NOE",
+      authDomain: "residencial-sillajhuay.firebaseapp.com",
+      databaseURL: "https://residencial-sillajhuay-default-rtdb.firebaseio.com",
+      projectId: "residencial-sillajhuay",
+      storageBucket: "residencial-sillajhuay.firebasestorage.app",
+      messagingSenderId: "332694724963",
+      appId: "1:332694724963:web:37edcb6d33dafe1091f356"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+
+    const ADMIN_EMAILS = ['danaveracarlo@gmail.com', 'wilmercarlo@gmail.com'];
+
+    const DEFAULT_ROOMS = {
+      1:  { num: 1,  beds: 2, bath: 'Baño privado',    price: 80, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      2:  { num: 2,  beds: 2, bath: 'Baño privado',    price: 80, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      3:  { num: 3,  beds: 3, bath: 'Baño compartido', price: 60, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      4:  { num: 4,  beds: 4, bath: 'Baño compartido', price: 60, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      5:  { num: 5,  beds: 2, bath: 'Baño compartido', price: 60, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      6:  { num: 6,  beds: 2, bath: 'Baño compartido', price: 60, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      7:  { num: 7,  beds: 3, bath: 'Baño compartido', price: 60, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' },
+      11: { num: 11, beds: 3, bath: 'Baño compartido', price: 50, status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '' }
+    };
+
+    let isRegisterMode = false;
+    let currentUser = null;
+    let currentUserData = null;
+    let roomsData = { ...DEFAULT_ROOMS };
+    let historyData = [];
+    let finPeriod = 'diario';
+    let guestQty = 1;
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./service-worker.js').catch(() => {});
+    }
+
+    function todayStr(offset = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offset);
+      return d.toISOString().split('T')[0];
+    }
+    document.getElementById('regCheckIn').value = todayStr(0);
+    document.getElementById('regCheckOut').value = todayStr(1);
+
+    function toggleAuthMode(e) {
+      e.preventDefault();
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('nameField').classList.toggle('hidden', !isRegisterMode);
+      document.getElementById('authSubmitBtn').innerText = isRegisterMode ? 'Crear Cuenta' : 'Iniciar Sesión';
+      document.getElementById('toggleAuthLink').innerText = isRegisterMode ? '¿Ya tienes cuenta? Inicia sesión' : '¿No tienes cuenta? Crear cuenta';
+      document.getElementById('authMessage').innerText = '';
+    }
+
+    async function handleAuth() {
+      const email = document.getElementById('authEmail').value.trim().toLowerCase();
+      const pass = document.getElementById('authPass').value;
+      const name = document.getElementById('authName').value.trim();
+      const msg = document.getElementById('authMessage');
+      msg.innerText = '';
+      if (!email || !pass) return msg.innerText = 'Completa correo y contraseña.';
+      try {
+        if (isRegisterMode) {
+          const cred = await auth.createUserWithEmailAndPassword(email, pass);
+          const isAdmin = ADMIN_EMAILS.includes(email);
+          await db.ref('users/' + cred.user.uid).set({
+            name: name || email.split('@')[0],
+            email,
+            role: isAdmin ? 'admin' : 'empleado',
+            approved: isAdmin,
+            online: true,
+            lastSeen: new Date().toISOString()
+          });
+        } else {
+          await auth.signInWithEmailAndPassword(email, pass);
+        }
+      } catch (err) {
+        msg.innerText = 'Error: ' + (err.message || 'Verifica tus datos.');
+      }
+    }
+
+    function logout() {
+      if (currentUser) {
+        db.ref('users/' + currentUser.uid).update({ online: false, lastSeen: new Date().toISOString() });
+      }
+      auth.signOut();
+    }
+
+    auth.onAuthStateChanged(async (user) => {
+      if (!user) {
+        currentUser = null;
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('appScreen').classList.add('hidden');
+        document.getElementById('authForm').classList.remove('hidden');
+        document.getElementById('pendingBox').classList.add('hidden');
+        return;
+      }
+      currentUser = user;
+      const email = (user.email || '').toLowerCase();
+      const isMainAdmin = ADMIN_EMAILS.includes(email);
+      const uRef = db.ref('users/' + user.uid);
+      const snap = await uRef.get();
+      if (!snap.exists()) {
+        await uRef.set({
+          name: email.split('@')[0], email,
+          role: isMainAdmin ? 'admin' : 'empleado',
+          approved: isMainAdmin,
+          online: true, lastSeen: new Date().toISOString()
+        });
+      } else {
+        await uRef.update({ online: true, lastSeen: new Date().toISOString() });
+        if (isMainAdmin) await uRef.update({ role: 'admin', approved: true });
+      }
+      uRef.onDisconnect().update({ online: false, lastSeen: new Date().toISOString() });
+
+      uRef.on('value', (s) => {
+        currentUserData = s.val();
+        if (!currentUserData.approved && !isMainAdmin) {
+          document.getElementById('authScreen').classList.remove('hidden');
+          document.getElementById('appScreen').classList.add('hidden');
+          document.getElementById('authForm').classList.add('hidden');
+          document.getElementById('pendingBox').classList.remove('hidden');
+          return;
+        }
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('appScreen').classList.remove('hidden');
+        const isAdmin = currentUserData.role === 'admin' || isMainAdmin;
+        document.getElementById('userRoleLabel').innerText = isAdmin ? 'Administrador Principal' : 'Empleado';
+        document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+        startListeners(isAdmin);
+      });
+    });
+
+    function startListeners(isAdmin) {
+      db.ref('rooms').on('value', async (snap) => {
+        if (!snap.exists()) {
+          await db.ref('rooms').set(DEFAULT_ROOMS);
+          return;
+        }
+        roomsData = snap.val();
+        populateRoomSelect();
+        renderRooms();
+        if (isAdmin) renderPricesEditor();
+      });
+      db.ref('history').on('value', (snap) => {
+        const val = snap.val() || {};
+        historyData = Object.keys(val).map(k => ({ id: k, ...val[k] })).sort((a,b) => b.timestamp - a.timestamp);
+        if (isAdmin) renderFinances();
+      });
+      if (isAdmin) {
+        db.ref('users').on('value', (snap) => renderUsersAdmin(snap.val() || {}));
+      }
+    }
+
+    function showPage(page) {
+      document.querySelectorAll('section[id^="page-"]').forEach(s => s.classList.add('hidden'));
+      document.getElementById('page-' + page).classList.remove('hidden');
+      document.querySelectorAll('nav.bottom-nav button').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+    }
+
+    function populateRoomSelect() {
+      const sel = document.getElementById('regRoom');
+      const prev = sel.value;
+      sel.innerHTML = '';
+      Object.values(roomsData).sort((a,b) => a.num - b.num).forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.num;
+        opt.textContent = `Habitación ${r.num} (${r.price} Bs.) — ${r.status === 'libre' ? 'Libre' : 'Ocupado'}`;
+        sel.appendChild(opt);
+      });
+      if (prev && roomsData[prev]) sel.value = prev;
+      updateRoomInfo();
+    }
+
+    function changeQty(delta) {
+      guestQty = Math.max(1, Math.min(8, guestQty + delta));
+      document.getElementById('qtyVal').innerText = guestQty;
+      calcTotals();
+    }
+
+    function updateRoomInfo() {
+      const r = roomsData[document.getElementById('regRoom').value];
+      if (!r) return;
+      document.getElementById('regPieza').value = `${r.beds} camas, ${r.bath}`;
+      document.getElementById('regPrecioUnit').value = `${r.price} Bs.`;
+      calcTotals();
+    }
+
+    function getNights() {
+      const d1 = new Date(document.getElementById('regCheckIn').value);
+      const d2 = new Date(document.getElementById('regCheckOut').value);
+      const diff = Math.round((d2 - d1) / (1000 * 60 * 60 * 24));
+      return diff > 0 ? diff : 1;
+    }
+
+    function calcTotals() {
+      const r = roomsData[document.getElementById('regRoom').value];
+      if (!r) return 0;
+      const nights = getNights();
+      const total = r.price * guestQty * nights;
+      document.getElementById('step1CalcText').innerText = `${r.price} Bs. × ${guestQty} persona(s) × ${nights} noche(s)`;
+      document.getElementById('step1Total').innerText = `Total: ${total} Bs.`;
+      document.getElementById('step2CalcText').innerText = `${r.price} Bs. × ${guestQty} persona(s) × ${nights} noche(s)`;
+      document.getElementById('step2Total').innerText = `Total: ${total} Bs.`;
+
+      const hasAdv = document.getElementById('hasAdvance').checked;
+      const adv = hasAdv ? Number(document.getElementById('advanceAmount').value || 0) : total;
+      const debt = Math.max(0, total - adv);
+      document.getElementById('debtAmount').value = `${debt} Bs.`;
+      document.getElementById('step2DebtNotice').innerText = (hasAdv && debt > 0) ? `Adelanto: ${adv} Bs. | Etiqueta de Deuda: ${debt} Bs.` : '';
+      return { total, paid: adv, debt, nights };
+    }
+
+    function toggleAdvance() {
+      document.getElementById('advanceFields').classList.toggle('hidden', !document.getElementById('hasAdvance').checked);
+      calcTotals();
+    }
+
+    function goToStep2() {
+      const r = roomsData[document.getElementById('regRoom').value];
+      if (r.status === 'ocupado' && !confirm(`La Habitación ${r.num} ya figura como Ocupada. ¿Deseas continuar igual?`)) return;
+      const container = document.getElementById('guestsFormsContainer');
+      container.innerHTML = '';
+      for (let i = 1; i <= guestQty; i++) {
+        container.innerHTML += `
+          <div class="guest-box">
+            <h3>Huésped ${i} ${i === 1 ? '(Titular)' : ''}</h3>
+            <label class="btn btn-gold btn-sm" style="display:inline-block; text-align:center; margin-top:4px;">
+              📷 Escanear C.I. con cámara
+              <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="scanCI(event, ${i})" />
+            </label>
+            <div id="ocrStatus-${i}" style="font-size:11px; color:var(--navy); margin-top:4px;"></div>
+            <label>Nombre Completo</label>
+            <input type="text" id="gName-${i}" placeholder="Ej: Juan Mamani" />
+            <div class="row">
+              <div><label>C.I.</label><input type="text" id="gCI-${i}" placeholder="Ej: 7654321" /></div>
+              <div><label>Celular ${i===1?'*':''}</label><input type="tel" id="gPhone-${i}" placeholder="Ej: 71234567" /></div>
+            </div>
+            <div class="row">
+              <div><label>Procedencia</label><input type="text" id="gOrigin-${i}" placeholder="Ej: Oruro" /></div>
+              <div><label>Ocupación</label><input type="text" id="gJob-${i}" placeholder="Ej: Comerciante" /></div>
+            </div>
+          </div>`;
+      }
+      document.getElementById('reg-step1').classList.add('hidden');
+      document.getElementById('reg-step2').classList.remove('hidden');
+      calcTotals();
+      window.scrollTo(0, 0);
+    }
+
+    function backToStep1() {
+      document.getElementById('reg-step2').classList.add('hidden');
+      document.getElementById('reg-step1').classList.remove('hidden');
+    }
+
+    async function scanCI(event, idx) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const status = document.getElementById(`ocrStatus-${idx}`);
+      status.innerText = 'Leyendo carnet, espera unos segundos...';
+      try {
+        const res = await Tesseract.recognize(file, 'spa');
+        const text = res.data.text || '';
+        const ciMatch = text.match(/\b\d{6,9}\b/);
+        if (ciMatch) document.getElementById(`gCI-${idx}`).value = ciMatch[0];
+        const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 4);
+        if (lines.length && !document.getElementById(`gName-${idx}`).value) {
+          document.getElementById(`gName-${idx}`).value = lines[0];
+        }
+        status.innerText = 'Lectura completada. Revisa y completa los campos si falta alguno.';
+      } catch (e) {
+        status.innerText = 'No se pudo leer la foto. Ingresa los datos manualmente.';
+      }
+    }
+
+    async function confirmCheckIn() {
+      const rNum = document.getElementById('regRoom').value;
+      const r = roomsData[rNum];
+      const guests = [];
+      for (let i = 1; i <= guestQty; i++) {
+        const name = document.getElementById(`gName-${i}`).value.trim();
+        if (!name) return alert(`Ingresa el nombre del Huésped ${i}.`);
+        guests.push({
+          name,
+          ci: document.getElementById(`gCI-${i}`).value.trim(),
+          phone: document.getElementById(`gPhone-${i}`).value.trim(),
+          origin: document.getElementById(`gOrigin-${i}`).value.trim(),
+          job: document.getElementById(`gJob-${i}`).value.trim()
+        });
+      }
+      const { total, paid, debt, nights } = calcTotals();
+      const checkIn = document.getElementById('regCheckIn').value;
+      const checkOut = document.getElementById('regCheckOut').value;
+      const notes = document.getElementById('regNotes').value.trim();
+      const registeredBy = currentUserData.name || currentUserData.email;
+
+      await db.ref('rooms/' + rNum).update({
+        status: 'ocupado', guests, total, paid, debt, checkIn, checkOut, nights, notes,
+        updatedAt: new Date().toISOString()
+      });
+
+      await db.ref('history').push({
+        type: 'ingreso', roomNum: r.num, guestName: guests[0].name,
+        amount: paid, total, debt, nights, guestsCount: guestQty,
+        date: todayStr(0), timestamp: Date.now(), by: registeredBy
+      });
+
+      alert(`¡Habitación ${rNum} registrada con éxito!`);
+      backToStep1();
+      document.getElementById('hasAdvance').checked = false;
+      document.getElementById('advanceFields').classList.add('hidden');
+      document.getElementById('regNotes').value = '';
+      showPage('habitaciones');
+    }
+
+    function renderRooms() {
+      const grid = document.getElementById('roomsGrid');
+      grid.innerHTML = '';
+      let free = 0, occ = 0, withDebt = 0;
+      Object.values(roomsData).sort((a,b) => a.num - b.num).forEach(r => {
+        const isFree = r.status === 'libre';
+        if (isFree) free++; else occ++;
+        if (!isFree && r.debt > 0) withDebt++;
+        const count = (r.guests || []).length;
+        grid.innerHTML += `
+          <div class="room-card ${isFree ? '' : 'ocupado'}" onclick="openRoom(${r.num})">
+            <div class="r-num">Hab. ${r.num}</div>
+            <div class="r-desc">${r.beds} camas · ${r.bath} (${r.price} Bs.)</div>
+            <span class="badge ${isFree ? 'badge-green' : 'badge-red'}">${isFree ? 'Libre' : 'Ocupado'}</span>
+            ${(!isFree && r.debt > 0) ? `<span class="badge badge-gold">Deuda: ${r.debt} Bs.</span>` : ''}
+            <div style="font-size:12px; margin-top:8px; font-weight:600; color:var(--navy);">👥 ${count} / ${r.beds} personas</div>
+            ${!isFree ? `<div style="font-size:11px; color:var(--muted);">Salida: ${r.checkOut || '-'}</div>` : ''}
+          </div>`;
+      });
+      document.getElementById('statFree').innerText = free;
+      document.getElementById('statOcc').innerText = occ;
+      document.getElementById('statDebt').innerText = withDebt;
+    }
+
+    function openRoom(num) {
+      const r = roomsData[num];
+      if (r.status === 'libre') {
+        document.getElementById('regRoom').value = num;
+        updateRoomInfo();
+        backToStep1();
+        showPage('registro');
+        return;
+      }
+      document.getElementById('modalTitle').innerText = `Habitación ${num} — Ocupada`;
+      const gList = (r.guests || []).map((g, i) => `<div style="padding:6px 0; border-bottom:1px solid #eee;"><b>${i+1}. ${g.name}</b><br/>CI: ${g.ci || '-'} | Cel: ${g.phone || '-'} | ${g.origin || '-'} (${g.job || '-'})</div>`).join('');
+      document.getElementById('modalBody').innerHTML = `
+        <p><b>Entrada:</b> ${r.checkIn} | <b>Salida:</b> ${r.checkOut}</p>
+        <p><b>Total:</b> ${r.total} Bs. | <b>Pagado:</b> ${r.paid} Bs. | <b style="color:var(--red);">Deuda: ${r.debt || 0} Bs.</b></p>
+        ${r.notes ? `<p><b>Obs:</b> ${r.notes}</p>` : ''}
+        <h4 style="margin:8px 0 4px;">Huéspedes alojados</h4>${gList}`;
+
+      const act = document.getElementById('modalActions');
+      act.innerHTML = '';
+      if (r.debt > 0) {
+        act.innerHTML += `<button class="btn btn-gold" onclick="payDebt(${num})">💵 Saldar deuda (${r.debt} Bs.)</button>`;
+      }
+      act.innerHTML += `<button class="btn btn-primary" onclick="renewNight(${num})">➕ Renovar +1 noche</button>`;
+      act.innerHTML += `<button class="btn btn-red" onclick="checkOut(${num})">🚪 Marcar salida (Liberar)</button>`;
+      document.getElementById('roomModal').classList.remove('hidden');
+    }
+
+    function closeModal() { document.getElementById('roomModal').classList.add('hidden'); }
+
+    async function payDebt(num) {
+      const r = roomsData[num];
+      await db.ref('rooms/' + num).update({ paid: r.total, debt: 0 });
+      await db.ref('history').push({
+        type: 'pago_deuda', roomNum: num, guestName: r.guests[0]?.name || '',
+        amount: r.debt, total: r.debt, debt: 0, date: todayStr(0), timestamp: Date.now(),
+        by: currentUserData.name || currentUserData.email
+      });
+      closeModal();
+    }
+
+    async function renewNight(num) {
+      const r = roomsData[num];
+      const extra = r.price * (r.guests?.length || 1);
+      const nextOut = new Date(r.checkOut || todayStr(0));
+      nextOut.setDate(nextOut.getDate() + 1);
+      const newOutStr = nextOut.toISOString().split('T')[0];
+      await db.ref('rooms/' + num).update({
+        total: (r.total || 0) + extra, paid: (r.paid || 0) + extra, checkOut: newOutStr
+      });
+      await db.ref('history').push({
+        type: 'renovacion', roomNum: num, guestName: r.guests[0]?.name || '',
+        amount: extra, total: extra, debt: 0, date: todayStr(0), timestamp: Date.now(),
+        by: currentUserData.name || currentUserData.email
+      });
+      closeModal();
+    }
+
+    async function checkOut(num) {
+      const r = roomsData[num];
+      if (r.debt > 0 && !confirm(`¡Atención! Esta habitación todavía tiene una deuda de ${r.debt} Bs. ¿Seguro que deseas liberarla?`)) return;
+      await db.ref('rooms/' + num).update({
+        status: 'libre', guests: [], total: 0, paid: 0, debt: 0, checkIn: '', checkOut: '', notes: ''
+      });
+      closeModal();
+    }
+
+    function setFinPeriod(p, btn) {
+      finPeriod = p;
+      document.querySelectorAll('#page-finanzas .tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderFinances();
+    }
+
+    function renderFinances() {
+      const now = new Date();
+      const filtered = historyData.filter(item => {
+        const d = new Date(item.timestamp);
+        if (finPeriod === 'diario') return item.date === todayStr(0);
+        if (finPeriod === 'semanal') return (now - d) <= 7 * 86400000;
+        if (finPeriod === 'mensual') return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+        return d.getFullYear() === now.getFullYear();
+      });
+      const collected = filtered.reduce((acc, i) => acc + Number(i.amount || 0), 0);
+      const pending = Object.values(roomsData).reduce((acc, r) => acc + Number(r.debt || 0), 0);
+      document.getElementById('finCollected').innerText = `${collected} Bs.`;
+      document.getElementById('finPending').innerText = `${pending} Bs.`;
+
+      const list = document.getElementById('finHistoryList');
+      if (!filtered.length) return list.innerHTML = '<p style="font-size:12px; color:var(--muted);">Sin movimientos en este periodo.</p>';
+      list.innerHTML = filtered.map(i => `
+        <div class="list-item">
+          <div>
+            <b>Hab. ${i.roomNum} — ${i.guestName}</b><br/>
+            <span style="font-size:11px; color:var(--muted);">${i.date} · ${i.type} · por ${i.by || '-'}</span>
+          </div>
+          <div style="font-weight:800; color:var(--green);">+${i.amount} Bs.</div>
+        </div>`).join('');
+    }
+
+    function exportCSV() {
+      let csv = 'Fecha,Tipo,Habitacion,Huesped,Monto_Cobrado_Bs,Deuda_Bs,Registrado_Por\n';
+      historyData.forEach(i => {
+        csv += `${i.date},${i.type},${i.roomNum},"${i.guestName}",${i.amount},${i.debt || 0},"${i.by || ''}"\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'finanzas-sillajhuay.csv'; a.click();
+    }
+
+    function renderUsersAdmin(usersObj) {
+      const pend = document.getElementById('pendingUsersList');
+      const all = document.getElementById('allUsersList');
+      const users = Object.keys(usersObj).map(uid => ({ uid, ...usersObj[uid] }));
+      const pendUsers = users.filter(u => !u.approved);
+      pend.innerHTML = pendUsers.length ? pendUsers.map(u => `
+        <div class="list-item">
+          <div><b>${u.name}</b><br/><span style="font-size:11px; color:var(--muted);">${u.email}</span></div>
+          <div>
+            <button class="btn btn-green btn-sm" onclick="approveUser('${u.uid}', true)">Aprobar</button>
+            <button class="btn btn-red btn-sm" onclick="approveUser('${u.uid}', false)">Rechazar</button>
+          </div>
+        </div>`).join('') : '<p style="font-size:12px; color:var(--muted);">No hay solicitudes pendientes.</p>';
+
+      all.innerHTML = users.filter(u => u.approved).map(u => `
+        <div class="list-item">
+          <div>
+            <span class="${u.online ? 'online-dot' : 'offline-dot'}"></span>
+            <b>${u.name}</b> (${u.role})<br/>
+            <span style="font-size:11px; color:var(--muted);">${u.email} · ${u.online ? 'En línea' : 'Desconectado'}</span>
+          </div>
+        </div>`).join('');
+    }
+
+    async function approveUser(uid, ok) {
+      if (ok) await db.ref('users/' + uid).update({ approved: true, role: 'empleado' });
+      else await db.ref('users/' + uid).remove();
+    }
+
+    function renderPricesEditor() {
+      const div = document.getElementById('pricesEditor');
+      div.innerHTML = Object.values(roomsData).sort((a,b) => a.num - b.num).map(r => `
+        <div class="list-item">
+          <div><b>Habitación ${r.num}</b><br/><span style="font-size:11px; color:var(--muted);">${r.beds} camas · ${r.bath}</span></div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="number" id="priceIn-${r.num}" value="${r.price}" style="width:76px; padding:6px;" />
+            <button class="btn btn-primary btn-sm" style="margin:0;" onclick="savePrice(${r.num})">Guardar</button>
+          </div>
+        </div>`).join('');
+    }
+
+    async function savePrice(num) {
+      const val = Number(document.getElementById(`priceIn-${num}`).value);
+      if (val > 0) {
+        await db.ref(`rooms/${num}/price`).set(val);
+        alert(`Precio de la Habitación ${num} actualizado a ${val} Bs.`);
+      }
+    }
+  </script>
+</body>
+</html>
